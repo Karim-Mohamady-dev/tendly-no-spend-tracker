@@ -1,1 +1,340 @@
-{"app":{"demo":"Demo data","greeting":"Small choices, big savings.","name":"Tendly","tagline":"No-Spend Challenge"},"balance":{"budget":"Monthly budget","saved":"Saved vs usual spending","spent":"Spent this month","subtitle":"Your no-spend budget for this month","title":"Remaining balance"},"billNames":{"council":"Council tax","internet":"Internet","phone":"Phone"},"bills":{"allPaid":"All bills paid — nice work!","dueIn":"due in {days} days","dueToday":"due today","dueTomorrow":"due tomorrow","markPaid":"Mark paid","paid":"Paid","title":"Upcoming bills"},"calendar":{"clean":"Clean","markedClean":"Today marked clean","markedSpent":"Today marked as a spent day","spent":"Spent","tapToday":"Tap today to mark it clean or spent","title":"This month","upcoming":"Upcoming"},"categories":{"bills":"Bills","fun":"Fun","groceries":"Groceries","spent":"spent","title":"Spending by category","transport":"Transport"},"checkin":{"great":"Great","okay":"Okay","question":"How was today?","saved":"Saved for today","title":"Daily check-in","tough":"Tough"},"expense":{"add":"Add expense","added":"Expense added","amount":"Amount (£)","category":"Category","noExpenses":"No expenses yet — add your first one above.","note":"Note","notePlaceholder":"e.g. Weekly shop at Tesco","recent":"Recent expenses","title":"Add an expense","today":"Today"},"footer":{"text":"Tendly — small choices, big savings."},"lang":{"switch":"العربية"},"nav":{"bills":"Bills","calendar":"Calendar","dashboard":"Dashboard","expenses":"Expenses","rules":"Rules"},"rules":{"cookAtHome":"Cook at home","noCoffee":"No takeaway coffee","noImpulse":"No impulse buys","noNewClothes":"No new clothes","noTakeaway":"No takeaway meals","subtitle":"Tick a rule when you keep it today","title":"Challenge rules","walkMore":"Walk instead of a taxi"},"streak":{"days":"days","keepGoing":"Keep it up — you're doing great!","of":"of","subtitle":"Days without unplanned spending","title":"Clean days"}}
+{
+  "nav": {
+    "links": [
+      "How it works",
+      "Challenges",
+      "Pricing"
+    ],
+    "cta": "Start a streak",
+    "menu": "Menu",
+    "close": "Close",
+    "skip": "Skip to content",
+    "lang": "Switch to Arabic"
+  },
+  "hero": {
+    "eyebrow": "Spending habits",
+    "title": "Count the days you did not spend, not the money you did.",
+    "subtitle": "Tendly is a no-spend tracker for the small leaks: coffee, delivery, the second taxi. You mark a day clean, log what you almost bought, and watch a streak grow instead of a budget shrink.",
+    "cta": "Start free",
+    "secondary": "See a month",
+    "note": "No bank connection. You log it yourself.",
+    "panel": {
+      "title": "December · 11-day streak",
+      "chartTitle": "Clean days per week",
+      "colName": "Day",
+      "colOwner": "Category",
+      "colStatus": "Saved",
+      "colValue": "Almost",
+      "kpis": [
+        {
+          "label": "Streak",
+          "value": "11",
+          "delta": "days"
+        },
+        {
+          "label": "Clean days",
+          "value": "18",
+          "delta": "of 24"
+        },
+        {
+          "label": "Kept",
+          "value": "EGP 3,240",
+          "delta": "this month"
+        },
+        {
+          "label": "Slips",
+          "value": "6",
+          "delta": "logged"
+        }
+      ],
+      "bars": [
+        3,
+        5,
+        4,
+        6,
+        5,
+        6,
+        4
+      ],
+      "rows": [
+        {
+          "name": "Mon 8",
+          "owner": "Coffee",
+          "status": "Clean",
+          "tone": "good",
+          "value": "EGP 95"
+        },
+        {
+          "name": "Tue 9",
+          "owner": "Delivery",
+          "status": "Clean",
+          "tone": "good",
+          "value": "EGP 180"
+        },
+        {
+          "name": "Wed 10",
+          "owner": "Taxi",
+          "status": "Slipped",
+          "tone": "bad",
+          "value": "EGP 65"
+        },
+        {
+          "name": "Thu 11",
+          "owner": "Coffee",
+          "status": "Clean",
+          "tone": "good",
+          "value": "EGP 95"
+        }
+      ]
+    }
+  },
+  "kpis": {
+    "items": [
+      {
+        "value": "11",
+        "label": "Day streak",
+        "delta": "personal best 23"
+      },
+      {
+        "value": "EGP 3,240",
+        "label": "Kept this month",
+        "delta": "across 4 habits"
+      },
+      {
+        "value": "6",
+        "label": "Slips logged",
+        "delta": "no guilt screen"
+      },
+      {
+        "value": "4",
+        "label": "Habits tracked",
+        "delta": "coffee, delivery, taxi, snacks"
+      }
+    ]
+  },
+  "tabs": {
+    "eyebrow": "How it works",
+    "title": "Mark a day, keep a streak",
+    "items": [
+      {
+        "label": "Mark",
+        "title": "One tap at night",
+        "body": "Did you spend on any of your four habits today? Tap clean or log the slip. That is the whole ritual, and it takes nine seconds.",
+        "bullets": [
+          "Clean or slipped",
+          "Four habits at most",
+          "Reminder at a time you pick"
+        ]
+      },
+      {
+        "label": "Almost",
+        "title": "The thing you did not buy",
+        "body": "When you walk past the coffee shop and keep walking, you log an almost. Over a month the almost list is the most encouraging screen in the app.",
+        "bullets": [
+          "Log an almost in one tap",
+          "Saved amount per almost",
+          "Monthly almost total"
+        ]
+      },
+      {
+        "label": "Streak",
+        "title": "A streak, not a budget",
+        "body": "Budgets tell you what you cannot spend. A streak tells you what you have already done. Missing a day resets the streak to one, and the app says nothing about it.",
+        "bullets": [
+          "Longest streak kept",
+          "Weekend-friendly rules",
+          "No red warnings"
+        ]
+      }
+    ]
+  },
+  "features": {
+    "eyebrow": "In the app",
+    "title": "Four screens, no dashboard guilt",
+    "intro": "Everything fits on one thumb.",
+    "items": [
+      {
+        "title": "Tonight's tap",
+        "body": "The only screen that asks anything of you. Two buttons and a habit list."
+      },
+      {
+        "title": "The month grid",
+        "body": "Clean days and slips in one grid, so a bad week is visible as a week, not a personal failure."
+      },
+      {
+        "title": "Almost list",
+        "body": "Everything you nearly bought, with the total. Most people are surprised by the number."
+      },
+      {
+        "title": "What the streak bought",
+        "body": "Money kept, converted into something concrete: a flight, a course, a month of rent."
+      }
+    ]
+  },
+  "story": {
+    "eyebrow": "Why we built it",
+    "title": "A budget app that made things worse",
+    "body": "The founder tracked every pound for four months, felt guilty, and stopped. What actually changed her spending was a paper calendar where she crossed off days she did not buy coffee. Tendly is that calendar, with a counter for the money it kept.",
+    "bullets": [
+      "Built from a paper calendar",
+      "No bank connection, no scraping",
+      "Tested with 40 people for 3 months"
+    ],
+    "photoAlt": "A paper calendar with days crossed off",
+    "caption": "The original calendar"
+  },
+  "integrations": {
+    "title": "Plays well with",
+    "items": [
+      "Apple Health",
+      "Google Calendar",
+      "Notion",
+      "Shortcuts",
+      "Widgets",
+      "Apple Watch",
+      "Sheets",
+      "CSV export"
+    ]
+  },
+  "proof": {
+    "quote": "I stopped opening the budget app that shouted at me. This one I open because I want the streak to keep going.",
+    "attribution": "Mariam Adel",
+    "role": "Using Tendly since March"
+  },
+  "plans": {
+    "eyebrow": "Pricing",
+    "title": "Free, or pay once",
+    "intro": "No subscription for the core habit.",
+    "badge": "No card needed",
+    "items": [
+      {
+        "name": "Free",
+        "price": "0",
+        "period": "forever",
+        "blurb": "One habit",
+        "features": [
+          "Daily tap",
+          "Streak counter",
+          "Month grid",
+          "Widget"
+        ],
+        "cta": "Start free",
+        "featured": false
+      },
+      {
+        "name": "Plus",
+        "price": "$14",
+        "period": "once",
+        "blurb": "Four habits",
+        "features": [
+          "Four habits",
+          "Almost list",
+          "Money kept total",
+          "Challenges",
+          "Export"
+        ],
+        "cta": "Get Plus",
+        "featured": true
+      },
+      {
+        "name": "Groups",
+        "price": "$29",
+        "period": "once",
+        "blurb": "A streak with friends",
+        "features": [
+          "Shared challenge",
+          "Group leaderboard",
+          "Private by default",
+          "No ads ever"
+        ],
+        "cta": "Start a group",
+        "featured": false
+      }
+    ]
+  },
+  "faq": {
+    "eyebrow": "Questions",
+    "title": "Before the first tap",
+    "items": [
+      {
+        "q": "Do you connect to my bank?",
+        "a": "No. You log it yourself, which is the point: the app cannot see your account and does not need to."
+      },
+      {
+        "q": "What counts as a clean day?",
+        "a": "A day with none of your chosen habits. You pick the habits, up to four, and you can change them at the start of a month."
+      },
+      {
+        "q": "What happens when I miss a day?",
+        "a": "The streak resets to one. There is no warning screen and no streak repair to buy."
+      }
+    ]
+  },
+  "cta": {
+    "eyebrow": "Next",
+    "title": "Pick one habit and tap tonight",
+    "body": "Choose the one thing you buy without thinking. Tap clean or slipped tonight, and see how many days you get in a row.",
+    "bullets": [
+      "Nine seconds a day",
+      "One habit is enough",
+      "Delete your data any time"
+    ],
+    "note": "No account needed to try the first week."
+  },
+  "form": {
+    "name": "Name",
+    "email": "Email",
+    "message": "The habit you want to track",
+    "namePlaceholder": "Karim Mohamady",
+    "emailPlaceholder": "you@example.com",
+    "messagePlaceholder": "Coffee on the way to work",
+    "submit": "Start a streak",
+    "success": "Sent. Check your email for the first-week link.",
+    "error": "Check the name and email, then send again."
+  },
+  "footer": {
+    "blurb": "Tendly counts the days you did not spend on the small habits, keeps a streak, and shows what the money would have bought.",
+    "columns": [
+      {
+        "title": "Product",
+        "links": [
+          "Daily tap",
+          "Streaks",
+          "Almost list",
+          "Widgets"
+        ]
+      },
+      {
+        "title": "Company",
+        "links": [
+          "About",
+          "Privacy",
+          "No ads",
+          "Status"
+        ]
+      },
+      {
+        "title": "Contact",
+        "links": [
+          "Support",
+          "Feedback",
+          "Press"
+        ]
+      }
+    ],
+    "copyright": "© 2026 Tendly",
+    "top": "Back to top",
+    "privacy": "Privacy",
+    "terms": "Terms",
+    "cookieText": "Two values in your browser: the language you picked and this notice. No tracking, no adverts.",
+    "cookieAccept": "Accept",
+    "cookieDecline": "Decline",
+    "legalClose": "Close",
+    "privacyBody": "This page keeps the language you chose and whether you dismissed this notice in localStorage. Nothing is sent to a server.\n\nNo analytics or advertising scripts run here. The form on this page is a demonstration: it validates what you type and then discards it on reload.\n\nPhotography is licensed under the Unsplash licence and stored with the site.",
+    "termsBody": "This site is a design demonstration. Nothing here sells anything, takes payment or ships a product, and prices, specifications, staff and stock are illustrative.\n\nThe design and copy are a portfolio sample; commercial reuse should be agreed with the repository owner."
+  },
+  "meta": {
+    "title": "TENDLY — Count the days you did not spend, not the money you did.",
+    "description": "Tendly is a no-spend tracker for the small leaks: coffee, delivery, the second taxi. You mark a day clean, log what you almost bought, and watch a streak grow instead of a budget s"
+  }
+}

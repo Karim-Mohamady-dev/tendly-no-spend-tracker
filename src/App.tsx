@@ -1,743 +1,400 @@
-import { useEffect, useMemo, useState } from 'react'
-import {
-  Bus,
-  CalendarBlank,
-  Check,
-  CheckCircle,
-  Coffee,
-  CookingPot,
-  DeviceMobile,
-  Footprints,
-  Globe,
-  Leaf,
-  ListChecks,
-  PiggyBank,
-  Pizza,
-  Plus,
-  Receipt,
-  ChartPie,
-  ShoppingBag,
-  ShoppingCart,
-  Smiley,
-  SmileyMeh,
-  SmileySad,
-  Sparkle,
-  TShirt,
-  Wallet,
-  WifiHigh,
-} from '@phosphor-icons/react'
-import { detectLang, useDict, type Lang } from './i18n'
+import { useState } from 'react'
+import { ArrowRight, CaretDown, Check, Lock, Pulse, TrendUp } from '@phosphor-icons/react'
+import { detectLang, dicts, storeLang, type Lang } from './i18n'
+import { CookieBanner, LangToggle, LegalDialog, Reveal, SiteForm, useDirLang } from './lib/ui'
 
-type Checkin = 'great' | 'okay' | 'tough'
-type CategoryId = 'groceries' | 'transport' | 'bills' | 'fun'
-
-interface Expense {
-  id: string
-  amount: number
-  category: CategoryId
-  note: string
-  date: string
-}
-
-interface Persisted {
-  monthKey: string
-  balance: number
-  spentDays: number[]
-  checkins: Record<string, Checkin>
-  rules: Record<string, boolean>
-  billsPaid: string[]
-  expenses: Expense[]
-  categorySpent: Record<CategoryId, number>
-}
-
-const STORAGE_KEY = 'tendly-state-v1'
-const MONTHLY_BUDGET = 640.58
-const STARTING_BALANCE = 303.58
-
-function isoLocal(d: Date): string {
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
-}
-
-function daysAgo(n: number): string {
-  const d = new Date()
-  d.setDate(d.getDate() - n)
-  return isoLocal(d)
-}
-
-function defaultState(monthKey: string, todayNum: number): Persisted {
-  return {
-    monthKey,
-    balance: STARTING_BALANCE,
-    spentDays: [5, 9, 13].filter((d) => d < todayNum),
-    checkins: {},
-    rules: {},
-    billsPaid: [],
-    expenses: [
-      { id: 'e1', amount: 24.5, category: 'groceries', note: 'Weekly shop at Tesco', date: daysAgo(2) },
-      { id: 'e2', amount: 6.8, category: 'transport', note: 'Bus fare to work', date: daysAgo(1) },
-      { id: 'e3', amount: 12.0, category: 'fun', note: 'Cinema ticket', date: daysAgo(4) },
-    ],
-    categorySpent: { groceries: 86.4, transport: 21.6, bills: 195.0, fun: 34.0 },
-  }
-}
-
-function loadState(monthKey: string, todayNum: number): Persisted {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw) {
-      const parsed = JSON.parse(raw) as Persisted
-      if (parsed.monthKey === monthKey && typeof parsed.balance === 'number') return parsed
-    }
-  } catch {
-    // corrupted storage — fall through to defaults
-  }
-  return defaultState(monthKey, todayNum)
-}
-
-const CATEGORY_META: { id: CategoryId; budget: number; icon: typeof ShoppingBag }[] = [
-  { id: 'groceries', budget: 120, icon: ShoppingBag },
-  { id: 'transport', budget: 40, icon: Bus },
-  { id: 'bills', budget: 220, icon: Receipt },
-  { id: 'fun', budget: 50, icon: Sparkle },
-]
-
-const RULES: { id: string; icon: typeof Coffee }[] = [
-  { id: 'noCoffee', icon: Coffee },
-  { id: 'noImpulse', icon: ShoppingCart },
-  { id: 'cookAtHome', icon: CookingPot },
-  { id: 'noTakeaway', icon: Pizza },
-  { id: 'noNewClothes', icon: TShirt },
-  { id: 'walkMore', icon: Footprints },
-]
-
-const BILLS: { id: string; amount: number; inDays: number; icon: typeof Receipt }[] = [
-  { id: 'phone', amount: 18, inDays: 3, icon: DeviceMobile },
-  { id: 'council', amount: 145, inDays: 12, icon: Receipt },
-  { id: 'internet', amount: 32, inDays: 6, icon: WifiHigh },
-]
-
-const CHECKINS: { id: Checkin; icon: typeof Smiley; color: string; active: string }[] = [
-  { id: 'great', icon: Smiley, color: 'text-[#1E5C3A]', active: 'bg-[#1E5C3A] text-white border-[#1E5C3A]' },
-  { id: 'okay', icon: SmileyMeh, color: 'text-[#B7791F]', active: 'bg-[#D9A441] text-white border-[#D9A441]' },
-  { id: 'tough', icon: SmileySad, color: 'text-[#B4452F]', active: 'bg-[#C65D45] text-white border-[#C65D45]' },
-]
-
-function gbp(n: number): string {
-  return `£${n.toFixed(2)}`
-}
+const SLUG = 'tendly-no-spend-tracker'
+const BRAND = 'TENDLY'
 
 export default function App() {
   const [lang, setLang] = useState<Lang>(() => detectLang())
-  const { t } = useDict(lang)
+  const [menu, setMenu] = useState(false)
+  const [legal, setLegal] = useState<'privacy' | 'terms' | null>(null)
+  const [tab, setTab] = useState(0)
+  const [faq, setFaq] = useState<number>(0)
+  useDirLang(lang)
+  const t = dicts[lang]
 
-  const now = useMemo(() => new Date(), [])
-  const year = now.getFullYear()
-  const month = now.getMonth()
-  const todayNum = now.getDate()
-  const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`
-  const todayKey = isoLocal(now)
-
-  const [state, setState] = useState<Persisted>(() => loadState(monthKey, todayNum))
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
-    } catch {
-      // storage unavailable — state still works in memory
-    }
-  }, [state])
-
-  useEffect(() => {
-    document.documentElement.lang = lang
-    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'
-    try {
-      localStorage.setItem('tendly-lang', lang)
-    } catch {
-      // ignore
-    }
-  }, [lang])
-
-  const [amount, setAmount] = useState('')
-  const [category, setCategory] = useState<CategoryId>('groceries')
-  const [note, setNote] = useState('')
-  const [justAdded, setJustAdded] = useState(false)
-
-  const daysInMonth = new Date(year, month + 1, 0).getDate()
-  const firstWeekday = new Date(year, month, 1).getDay() // 0 = Sunday
-  const spentSet = new Set(state.spentDays)
-  const cleanCount = todayNum - state.spentDays.filter((d) => d <= todayNum).length
-  const cleanPct = Math.round((cleanCount / todayNum) * 100)
-  const spentThisMonth = (Object.values(state.categorySpent) as number[]).reduce((a, b) => a + b, 0)
-  const todayCheckin = state.checkins[todayKey]
-  const unpaidBills = BILLS.filter((b) => !state.billsPaid.includes(b.id))
-
-  const locale = lang === 'ar' ? 'ar-EG' : 'en-GB'
-  const monthLabel = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(now)
-  const weekdayNames = useMemo(() => {
-    const sunday = new Date(now)
-    sunday.setDate(sunday.getDate() - sunday.getDay())
-    return Array.from({ length: 7 }, (_, i) => {
-      const d = new Date(sunday)
-      d.setDate(sunday.getDate() + i)
-      return new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(d)
-    })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [locale])
-
-  function toggleToday() {
-    setState((s) => ({
-      ...s,
-      spentDays: spentSet.has(todayNum)
-        ? s.spentDays.filter((d) => d !== todayNum)
-        : [...s.spentDays, todayNum],
-    }))
+  const toggleLang = () => {
+    const next: Lang = lang === 'en' ? 'ar' : 'en'
+    setLang(next)
+    storeLang(next)
   }
 
-  function setCheckin(c: Checkin) {
-    setState((s) => ({ ...s, checkins: { ...s.checkins, [todayKey]: c } }))
-  }
-
-  function toggleRule(id: string) {
-    setState((s) => ({ ...s, rules: { ...s.rules, [id]: !s.rules[id] } }))
-  }
-
-  function markBillPaid(id: string) {
-    setState((s) => ({ ...s, billsPaid: [...s.billsPaid, id] }))
-  }
-
-  function addExpense(e: React.FormEvent) {
-    e.preventDefault()
-    const value = parseFloat(amount)
-    if (!value || value <= 0) return
-    const expense: Expense = {
-      id: `e-${Date.now()}`,
-      amount: Math.round(value * 100) / 100,
-      category,
-      note: note.trim() || t(`categories.${category}`),
-      date: todayKey,
-    }
-    setState((s) => ({
-      ...s,
-      balance: Math.round((s.balance - expense.amount) * 100) / 100,
-      expenses: [expense, ...s.expenses],
-      categorySpent: { ...s.categorySpent, [category]: Math.round((s.categorySpent[category] + expense.amount) * 100) / 100 },
-      spentDays: spentSet.has(todayNum) ? s.spentDays : [...s.spentDays, todayNum],
-    }))
-    setAmount('')
-    setNote('')
-    setJustAdded(true)
-    window.setTimeout(() => setJustAdded(false), 2500)
-  }
-
-  function categoryIcon(id: CategoryId) {
-    return CATEGORY_META.find((c) => c.id === id)?.icon ?? ShoppingBag
-  }
-
-  function formatExpenseDate(dateStr: string): string {
-    if (dateStr === todayKey) return t('expense.today')
-    return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(new Date(`${dateStr}T12:00:00`))
-  }
-
-  const ringR = 52
-  const ringC = 2 * Math.PI * ringR
-
-  const rulesList = (dark = false) => (
-    <section id="rules" className={`rounded-3xl p-5 shadow-sm ring-1 ${dark ? 'bg-white/10 ring-white/10' : 'bg-white/60 ring-[#1E5C3A]/10'}`}>
-      <div className="mb-1 flex items-center gap-2">
-        <ListChecks size={20} weight="bold" className={dark ? 'text-[#7ED3A5]' : 'text-[#1E5C3A]'} />
-        <h2 className={`text-base font-extrabold ${dark ? 'text-white' : 'text-[#1E5C3A]'}`}>{t('rules.title')}</h2>
-      </div>
-      <p className={`mb-4 text-xs ${dark ? 'text-[#CFE3D4]' : 'text-[#5A6B5E]'}`}>{t('rules.subtitle')}</p>
-      <ul className="space-y-2">
-        {RULES.map((rule) => {
-          const Icon = rule.icon
-          const checked = !!state.rules[rule.id]
-          return (
-            <li key={rule.id}>
-              <button
-                type="button"
-                onClick={() => toggleRule(rule.id)}
-                aria-pressed={checked}
-                className={`flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-start text-sm font-semibold transition ${
-                  checked
-                    ? 'bg-[#E7F2E9] text-[#1E5C3A] line-through opacity-90'
-                    : dark
-                      ? 'bg-white/5 text-[#F4EFE2] hover:bg-white/15'
-                      : 'bg-white text-[#24402F] hover:bg-[#F1EFE6]'
-                }`}
-              >
-                <span
-                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition ${
-                    checked
-                      ? 'border-[#1E5C3A] bg-[#1E5C3A] text-white'
-                      : dark
-                        ? 'border-white/50 bg-transparent text-transparent'
-                        : 'border-[#C9C2AF] bg-white text-transparent'
-                  }`}
-                >
-                  <Check size={14} weight="bold" />
-                </span>
-                <Icon size={18} className="shrink-0 text-[#4CAF7D]" />
-                <span>{t(`rules.${rule.id}`)}</span>
-              </button>
-            </li>
-          )
-        })}
-      </ul>
-    </section>
-  )
-
-  const categoriesCard = (dark = false) => (
-    <section className={`rounded-3xl p-5 shadow-sm ring-1 ${dark ? 'bg-white/10 ring-white/10' : 'bg-white/60 ring-[#1E5C3A]/10'}`}>
-      <div className="mb-4 flex items-center gap-2">
-        <ChartPie size={20} weight="bold" className={dark ? 'text-[#7ED3A5]' : 'text-[#1E5C3A]'} />
-        <h2 className={`text-base font-extrabold ${dark ? 'text-white' : 'text-[#1E5C3A]'}`}>{t('categories.title')}</h2>
-      </div>
-      <ul className="space-y-4">
-        {CATEGORY_META.map((cat) => {
-          const Icon = cat.icon
-          const spent = state.categorySpent[cat.id]
-          const pct = Math.min(100, Math.round((spent / cat.budget) * 100))
-          return (
-            <li key={cat.id}>
-              <div className="mb-1.5 flex items-center justify-between text-sm">
-                <span className={`flex items-center gap-2 font-semibold ${dark ? 'text-[#F4EFE2]' : 'text-[#24402F]'}`}>
-                  <Icon size={17} className="text-[#4CAF7D]" />
-                  {t(`categories.${cat.id}`)}
-                </span>
-                <span className={`font-bold ${dark ? 'text-white' : 'text-[#1E5C3A]'}`}>
-                  {gbp(spent)}{' '}
-                  <span className={`font-medium ${dark ? 'text-[#BFD8C6]' : 'text-[#8A938A]'}`}>/ {gbp(cat.budget)}</span>
-                </span>
-              </div>
-              <div className={`h-2 overflow-hidden rounded-full ${dark ? 'bg-white/20' : 'bg-[#E9E4D4]'}`}>
-                <div
-                  className={`h-full rounded-full transition-all ${pct > 90 ? 'bg-[#E88A6D]' : 'bg-[#4CAF7D]'}`}
-                  style={{ width: `${pct}%` }}
-                />
-              </div>
-            </li>
-          )
-        })}
-      </ul>
-    </section>
-  )
+  const anchors = ['#product', '#metrics', '#pricing']
+  const active = t.tabs.items[tab] ?? t.tabs.items[0]
 
   return (
-    <div className="min-h-screen bg-[#FAF6EE] font-sans text-[#24402F]">
-      {/* ---------- Sidebar (desktop) ---------- */}
-      <aside className="fixed inset-y-0 start-0 hidden w-72 flex-col overflow-y-auto bg-[#1E5C3A] p-5 text-[#F4EFE2] lg:flex">
-        <div className="mb-6 flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#4CAF7D] text-white">
-            <Leaf size={24} weight="fill" />
-          </span>
-          <div>
-            <p className="text-xl font-extrabold leading-tight">{t('app.name')}</p>
-            <p className="text-xs text-[#BFD8C6]">{t('app.tagline')}</p>
-          </div>
-        </div>
+    <div className="d4">
+      <a className="skip" href="#top">
+        {t.nav.skip}
+      </a>
 
-        <nav className="mb-6 space-y-1 text-sm font-semibold">
-          {[
-            { id: 'dashboard', icon: Wallet, href: '#dashboard' },
-            { id: 'calendar', icon: CalendarBlank, href: '#calendar' },
-            { id: 'expenses', icon: Receipt, href: '#expenses' },
-            { id: 'bills', icon: CheckCircle, href: '#bills' },
-          ].map((item) => (
-            <a
-              key={item.id}
-              href={item.href}
-              className="flex items-center gap-3 rounded-xl px-3 py-2.5 transition hover:bg-white/10"
-            >
-              <item.icon size={18} />
-              {t(`nav.${item.id}`)}
+      <header className="d4-nav">
+        <div className="wrap d4-nav-inner">
+          <a className="d4-brand" href="#top">
+            <span className="d4-mark" aria-hidden="true">
+              <Pulse size={15} weight="bold" />
+            </span>
+            <span>{BRAND}</span>
+          </a>
+          <nav className="d4-links" aria-label={BRAND}>
+            {t.nav.links.map((label, index) => (
+              <a key={label} href={anchors[index]}>
+                {label}
+              </a>
+            ))}
+          </nav>
+          <div className="d4-actions">
+            <LangToggle lang={lang} label={t.nav.lang} onToggle={toggleLang} />
+            <a className="btn btn-sm d4-cta" href="#cta">
+              {t.nav.cta}
             </a>
-          ))}
-        </nav>
-
-        <div className="space-y-4">
-          {rulesList(true)}
-          {categoriesCard(true)}
+            <button
+              type="button"
+              className="d4-burger"
+              aria-label={menu ? t.nav.close : t.nav.menu}
+              onClick={() => setMenu(!menu)}
+            >
+              <span />
+              <span />
+            </button>
+          </div>
         </div>
-
-        <p className="mt-auto pt-6 text-center text-xs text-[#9DBFA9]">{t('footer.text')}</p>
-      </aside>
-
-      {/* ---------- Main ---------- */}
-      <div className="lg:ps-72">
-        <header className="sticky top-0 z-20 border-b border-[#E7E0CC] bg-[#FAF6EE]/90 backdrop-blur">
-          <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-            <div className="flex items-center gap-3 lg:hidden">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1E5C3A] text-white">
-                <Leaf size={20} weight="fill" />
-              </span>
-              <div>
-                <p className="text-base font-extrabold leading-tight text-[#1E5C3A]">{t('app.name')}</p>
-                <p className="text-[11px] text-[#7A857C]">{t('app.tagline')}</p>
-              </div>
-            </div>
-            <p className="hidden text-sm font-semibold text-[#5A6B5E] lg:block">{t('app.greeting')}</p>
-            <div className="flex items-center gap-2">
-              <span className="rounded-full bg-[#E7F2E9] px-3 py-1 text-xs font-bold text-[#1E5C3A]">{t('app.demo')}</span>
-              <button
-                type="button"
-                onClick={() => setLang(lang === 'en' ? 'ar' : 'en')}
-                className="flex items-center gap-1.5 rounded-full bg-[#1E5C3A] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#16452C]"
-              >
-                <Globe size={14} weight="bold" />
-                {t('lang.switch')}
-              </button>
-            </div>
+        {menu ? (
+          <div className="d4-mobile">
+            {t.nav.links.map((label, index) => (
+              <a key={label} href={anchors[index]} onClick={() => setMenu(false)}>
+                {label}
+              </a>
+            ))}
+            <a href="#cta" className="btn btn-sm" onClick={() => setMenu(false)}>
+              {t.nav.cta}
+            </a>
           </div>
-        </header>
+        ) : null}
+      </header>
 
-        <main id="dashboard" className="mx-auto max-w-5xl space-y-5 px-4 py-6 sm:px-6">
-          {/* Balance + clean days */}
-          <div className="grid gap-5 md:grid-cols-2">
-            <section className="overflow-hidden rounded-3xl bg-[#1E5C3A] p-6 text-white shadow-sm">
-              <div className="flex items-center gap-2 text-sm font-semibold text-[#BFD8C6]">
-                <Wallet size={18} />
-                {t('balance.title')}
+      <main id="top">
+        <section className="d4-hero">
+          <div className="wrap d4-hero-inner">
+            <Reveal className="d4-hero-copy">
+              <span className="eyebrow">{t.hero.eyebrow}</span>
+              <h1 className="display d4-title">{t.hero.title}</h1>
+              <p className="lede">{t.hero.subtitle}</p>
+              <div className="d4-hero-actions">
+                <a className="btn" href="#cta">
+                  {t.hero.cta} <ArrowRight size={15} weight="bold" />
+                </a>
+                <a className="btn btn-ghost" href="#product">
+                  {t.hero.secondary}
+                </a>
               </div>
-              <p className="mt-2 text-5xl font-extrabold tracking-tight">{gbp(state.balance)}</p>
-              <p className="mt-1 text-sm text-[#BFD8C6]">{t('balance.subtitle')}</p>
-              <div className="mt-5 grid grid-cols-2 gap-3 text-sm">
-                <div className="rounded-2xl bg-white/10 p-3">
-                  <p className="text-xs text-[#BFD8C6]">{t('balance.spent')}</p>
-                  <p className="mt-0.5 text-lg font-extrabold">{gbp(spentThisMonth)}</p>
-                </div>
-                <div className="rounded-2xl bg-white/10 p-3">
-                  <p className="text-xs text-[#BFD8C6]">{t('balance.saved')}</p>
-                  <p className="mt-0.5 flex items-center gap-1 text-lg font-extrabold">
-                    <PiggyBank size={20} className="text-[#7ED3A5]" />
-                    £86.00
-                  </p>
-                </div>
-              </div>
-              <div className="mt-4">
-                <div className="mb-1 flex justify-between text-xs text-[#BFD8C6]">
-                  <span>{t('balance.budget')}</span>
-                  <span>{gbp(MONTHLY_BUDGET)}</span>
-                </div>
-                <div className="h-2 overflow-hidden rounded-full bg-white/20">
-                  <div
-                    className="h-full rounded-full bg-[#4CAF7D] transition-all"
-                    style={{ width: `${Math.min(100, Math.round((state.balance / MONTHLY_BUDGET) * 100))}%` }}
-                  />
-                </div>
-              </div>
-            </section>
+              <p className="small d4-note">{t.hero.note}</p>
+            </Reveal>
 
-            <section className="flex items-center gap-5 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-[#1E5C3A]/10">
-              <div className="relative h-[124px] w-[124px] shrink-0">
-                <svg viewBox="0 0 124 124" className="h-full w-full -rotate-90">
-                  <circle cx="62" cy="62" r={ringR} fill="none" stroke="#EDE8D8" strokeWidth="11" />
-                  <circle
-                    cx="62"
-                    cy="62"
-                    r={ringR}
-                    fill="none"
-                    stroke="#4CAF7D"
-                    strokeWidth="11"
-                    strokeLinecap="round"
-                    strokeDasharray={ringC}
-                    strokeDashoffset={ringC * (1 - cleanPct / 100)}
-                    className="transition-all duration-500"
-                  />
-                </svg>
-                <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-2xl font-extrabold text-[#1E5C3A]">
-                    {cleanCount}
-                    <span className="text-base text-[#8A938A]">/{todayNum}</span>
+            <Reveal delay={90} className="d4-panel-wrap">
+              <div className="d4-panel">
+                <div className="d4-panel-head">
+                  <span className="d4-dots" aria-hidden="true">
+                    <i />
+                    <i />
+                    <i />
                   </span>
-                  <span className="text-[11px] font-semibold text-[#8A938A]">{t('streak.days')}</span>
+                  <span>{t.hero.panel.title}</span>
                 </div>
-              </div>
-              <div>
-                <h2 className="text-lg font-extrabold text-[#1E5C3A]">{t('streak.title')}</h2>
-                <p className="mt-1 text-sm text-[#5A6B5E]">
-                  {cleanCount} {t('streak.of')} {todayNum} {t('streak.days')} — {t('streak.subtitle')}
-                </p>
-                <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#E7F2E9] px-3 py-1 text-xs font-bold text-[#1E5C3A]">
-                  <CheckCircle size={14} weight="fill" />
-                  {t('streak.keepGoing')}
-                </p>
-              </div>
-            </section>
-          </div>
-
-          {/* Calendar + check-in */}
-          <div className="grid gap-5 md:grid-cols-5">
-            <section id="calendar" className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-[#1E5C3A]/10 md:col-span-3">
-              <div className="mb-1 flex items-center justify-between">
-                <h2 className="flex items-center gap-2 text-lg font-extrabold text-[#1E5C3A]">
-                  <CalendarBlank size={20} weight="bold" />
-                  {t('calendar.title')}
-                </h2>
-                <span className="text-sm font-bold text-[#5A6B5E]">{monthLabel}</span>
-              </div>
-              <p className="mb-4 text-xs text-[#8A938A]">{t('calendar.tapToday')}</p>
-              <div className="mb-2 grid grid-cols-7 text-center text-xs font-bold text-[#8A938A]">
-                {weekdayNames.map((d) => (
-                  <span key={d}>{d}</span>
-                ))}
-              </div>
-              <div className="grid grid-cols-7 gap-1.5">
-                {Array.from({ length: firstWeekday }, (_, i) => (
-                  <span key={`blank-${i}`} />
-                ))}
-                {Array.from({ length: daysInMonth }, (_, i) => {
-                  const day = i + 1
-                  const isToday = day === todayNum
-                  const isFuture = day > todayNum
-                  const isSpent = spentSet.has(day)
-                  return (
-                    <button
-                      key={day}
-                      type="button"
-                      disabled={isFuture}
-                      onClick={isToday ? toggleToday : undefined}
-                      title={isToday ? t('calendar.tapToday') : undefined}
-                      className={`relative flex aspect-square flex-col items-center justify-center rounded-xl text-sm font-bold transition ${
-                        isToday
-                          ? isSpent
-                            ? 'bg-[#FBE9E4] text-[#B4452F] ring-2 ring-[#C65D45]'
-                            : 'bg-[#1E5C3A] text-white ring-2 ring-[#4CAF7D] ring-offset-2 ring-offset-white'
-                          : isFuture
-                            ? 'cursor-default text-[#C6C0AC]'
-                            : isSpent
-                              ? 'bg-[#FBE9E4] text-[#B4452F]'
-                              : 'bg-[#E7F2E9] text-[#1E5C3A]'
-                      }`}
-                    >
-                      {day}
-                      {!isFuture && (
-                        <span
-                          className={`mt-0.5 h-1.5 w-1.5 rounded-full ${isSpent ? 'bg-[#C65D45]' : 'bg-[#4CAF7D]'}`}
-                        />
-                      )}
-                    </button>
-                  )
-                })}
-              </div>
-              <div className="mt-4 flex flex-wrap gap-4 text-xs font-semibold text-[#5A6B5E]">
-                <span className="flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#4CAF7D]" /> {t('calendar.clean')}
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#C65D45]" /> {t('calendar.spent')}
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#E3DDC9]" /> {t('calendar.upcoming')}
-                </span>
-              </div>
-            </section>
-
-            <section className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-[#1E5C3A]/10 md:col-span-2">
-              <h2 className="text-lg font-extrabold text-[#1E5C3A]">{t('checkin.title')}</h2>
-              <p className="mt-1 text-sm text-[#5A6B5E]">{t('checkin.question')}</p>
-              <div className="mt-4 space-y-2">
-                {CHECKINS.map((opt) => {
-                  const Icon = opt.icon
-                  const selected = todayCheckin === opt.id
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setCheckin(opt.id)}
-                      aria-pressed={selected}
-                      className={`flex w-full items-center gap-3 rounded-2xl border-2 px-4 py-3 text-sm font-bold transition ${
-                        selected ? opt.active : `border-[#E9E4D4] bg-white ${opt.color} hover:border-[#C9C2AF]`
-                      }`}
-                    >
-                      <Icon size={22} weight={selected ? 'fill' : 'regular'} />
-                      {t(`checkin.${opt.id}`)}
-                      {selected && <Check size={16} weight="bold" className="ms-auto" />}
-                    </button>
-                  )
-                })}
-              </div>
-              {todayCheckin && (
-                <p className="mt-3 flex items-center gap-1.5 text-xs font-bold text-[#1E5C3A]">
-                  <CheckCircle size={15} weight="fill" className="text-[#4CAF7D]" />
-                  {t('checkin.saved')}
-                </p>
-              )}
-            </section>
-          </div>
-
-          {/* Bills + add expense */}
-          <div className="grid gap-5 md:grid-cols-2">
-            <section id="bills" className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-[#1E5C3A]/10">
-              <h2 className="mb-4 text-lg font-extrabold text-[#1E5C3A]">{t('bills.title')}</h2>
-              {unpaidBills.length === 0 ? (
-                <p className="flex items-center gap-2 rounded-2xl bg-[#E7F2E9] px-4 py-3 text-sm font-bold text-[#1E5C3A]">
-                  <CheckCircle size={18} weight="fill" className="text-[#4CAF7D]" />
-                  {t('bills.allPaid')}
-                </p>
-              ) : (
-                <ul className="space-y-3">
-                  {BILLS.map((bill) => {
-                    const Icon = bill.icon
-                    const paid = state.billsPaid.includes(bill.id)
-                    const due = new Date(now)
-                    due.setDate(due.getDate() + bill.inDays)
-                    const dueLabel =
-                      bill.inDays === 0
-                        ? t('bills.dueToday')
-                        : bill.inDays === 1
-                          ? t('bills.dueTomorrow')
-                          : t('bills.dueIn').replace('{days}', String(bill.inDays))
-                    const dueDateLabel = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(due)
-                    return (
-                      <li
-                        key={bill.id}
-                        className={`flex items-center gap-3 rounded-2xl border px-4 py-3 ${
-                          paid ? 'border-[#D8EADC] bg-[#F4F8F3] opacity-70' : 'border-[#E9E4D4] bg-[#FDFAF3]'
-                        }`}
-                      >
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E7F2E9] text-[#1E5C3A]">
-                          <Icon size={20} />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className={`truncate text-sm font-bold ${paid ? 'text-[#8A938A] line-through' : 'text-[#24402F]'}`}>
-                            {t(`billNames.${bill.id}`)}
-                          </p>
-                          <p className="text-xs text-[#8A938A]">
-                            {dueDateLabel} · {dueLabel}
-                          </p>
-                        </div>
-                        <span className="text-sm font-extrabold text-[#1E5C3A]">{gbp(bill.amount)}</span>
-                        {paid ? (
-                          <span className="flex shrink-0 items-center gap-1 rounded-full bg-[#E7F2E9] px-2.5 py-1 text-xs font-bold text-[#1E5C3A]">
-                            <Check size={13} weight="bold" />
-                            {t('bills.paid')}
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => markBillPaid(bill.id)}
-                            className="shrink-0 rounded-full bg-[#1E5C3A] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#16452C]"
-                          >
-                            {t('bills.markPaid')}
-                          </button>
-                        )}
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
-            </section>
-
-            <section className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-[#1E5C3A]/10">
-              <h2 className="mb-4 flex items-center gap-2 text-lg font-extrabold text-[#1E5C3A]">
-                <Plus size={20} weight="bold" />
-                {t('expense.title')}
-              </h2>
-              <form onSubmit={addExpense} className="space-y-3">
-                <div>
-                  <label htmlFor="amount" className="mb-1 block text-xs font-bold text-[#5A6B5E]">
-                    {t('expense.amount')}
-                  </label>
-                  <input
-                    id="amount"
-                    type="number"
-                    min="0.01"
-                    step="0.01"
-                    inputMode="decimal"
-                    required
-                    value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                    placeholder="0.00"
-                    className="w-full rounded-xl border border-[#E0D9C4] bg-[#FDFAF3] px-3 py-2.5 text-base font-bold text-[#24402F] outline-none placeholder:text-[#B9B29E] focus:border-[#4CAF7D] focus:ring-2 focus:ring-[#4CAF7D]/30"
-                  />
+                <div className="d4-panel-kpis">
+                  {t.hero.panel.kpis.map((kpi) => (
+                    <div key={kpi.label} className="d4-mini">
+                      <span>{kpi.label}</span>
+                      <strong>{kpi.value}</strong>
+                      <em>
+                        <TrendUp size={11} weight="bold" /> {kpi.delta}
+                      </em>
+                    </div>
+                  ))}
                 </div>
-                <div>
-                  <label htmlFor="category" className="mb-1 block text-xs font-bold text-[#5A6B5E]">
-                    {t('expense.category')}
-                  </label>
-                  <select
-                    id="category"
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value as CategoryId)}
-                    className="w-full rounded-xl border border-[#E0D9C4] bg-[#FDFAF3] px-3 py-2.5 text-sm font-bold text-[#24402F] outline-none focus:border-[#4CAF7D] focus:ring-2 focus:ring-[#4CAF7D]/30"
-                  >
-                    {CATEGORY_META.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {t(`categories.${c.id}`)}
-                      </option>
+                <div className="d4-chart">
+                  <p className="d4-panel-label">{t.hero.panel.chartTitle}</p>
+                  <div className="d4-bars" aria-hidden="true">
+                    {t.hero.panel.bars.map((value, index) => (
+                      <span key={index} style={{ height: `${value}%` }} />
                     ))}
-                  </select>
+                  </div>
                 </div>
-                <div>
-                  <label htmlFor="note" className="mb-1 block text-xs font-bold text-[#5A6B5E]">
-                    {t('expense.note')}
-                  </label>
-                  <input
-                    id="note"
-                    type="text"
-                    value={note}
-                    onChange={(e) => setNote(e.target.value)}
-                    placeholder={t('expense.notePlaceholder')}
-                    className="w-full rounded-xl border border-[#E0D9C4] bg-[#FDFAF3] px-3 py-2.5 text-sm font-semibold text-[#24402F] outline-none placeholder:text-[#B9B29E] focus:border-[#4CAF7D] focus:ring-2 focus:ring-[#4CAF7D]/30"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="w-full rounded-xl bg-[#1E5C3A] py-3 text-sm font-extrabold text-white transition hover:bg-[#16452C]"
-                >
-                  {t('expense.add')}
-                </button>
-                {justAdded && (
-                  <p className="flex items-center justify-center gap-1.5 text-xs font-bold text-[#1E5C3A]">
-                    <CheckCircle size={15} weight="fill" className="text-[#4CAF7D]" />
-                    {t('expense.added')}
-                  </p>
-                )}
-              </form>
-            </section>
-          </div>
-
-          {/* Recent expenses */}
-          <section id="expenses" className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-[#1E5C3A]/10">
-            <h2 className="mb-4 text-lg font-extrabold text-[#1E5C3A]">{t('expense.recent')}</h2>
-            {state.expenses.length === 0 ? (
-              <p className="text-sm text-[#8A938A]">{t('expense.noExpenses')}</p>
-            ) : (
-              <ul className="divide-y divide-[#F0EBDD]">
-                {state.expenses.map((exp) => {
-                  const Icon = categoryIcon(exp.category)
-                  return (
-                    <li key={exp.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E7F2E9] text-[#1E5C3A]">
-                        <Icon size={19} />
+                <div className="d4-table">
+                  <div className="d4-row d4-row-head">
+                    <span>{t.hero.panel.colName}</span>
+                    <span>{t.hero.panel.colOwner}</span>
+                    <span>{t.hero.panel.colStatus}</span>
+                    <span>{t.hero.panel.colValue}</span>
+                  </div>
+                  {t.hero.panel.rows.map((row) => (
+                    <div key={row.name} className="d4-row">
+                      <span>{row.name}</span>
+                      <span className="d4-muted">{row.owner}</span>
+                      <span>
+                        <i className={`d4-chip d4-chip-${row.tone}`}>{row.status}</i>
                       </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-bold text-[#24402F]">{exp.note}</p>
-                        <p className="text-xs text-[#8A938A]">
-                          {t(`categories.${exp.category}`)} · {formatExpenseDate(exp.date)}
-                        </p>
-                      </div>
-                      <span className="text-sm font-extrabold text-[#B4452F]">−{gbp(exp.amount)}</span>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-          </section>
-
-          {/* Mobile-only: rules + categories */}
-          <div className="space-y-5 lg:hidden">
-            {rulesList()}
-            {categoriesCard()}
+                      <span className="d4-num">{row.value}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </Reveal>
           </div>
+        </section>
 
-          <footer className="pb-2 pt-2 text-center text-xs text-[#8A938A]">{t('footer.text')}</footer>
-        </main>
-      </div>
+        <section id="metrics" className="d4-metrics">
+          <div className="wrap d4-metrics-inner">
+            {t.kpis.items.map((item, index) => (
+              <Reveal key={item.label} delay={index * 50} className="d4-kpi">
+                <strong>{item.value}</strong>
+                <span>{item.label}</span>
+                <em>{item.delta}</em>
+              </Reveal>
+            ))}
+          </div>
+        </section>
+
+        <section id="product" className="d4-tabs">
+          <div className="wrap d4-tabs-inner">
+            <Reveal className="d4-tabs-copy">
+              <span className="eyebrow">{t.tabs.eyebrow}</span>
+              <h2 className="h2">{t.tabs.title}</h2>
+              <div className="d4-tablist" role="tablist" aria-label={t.tabs.title}>
+                {t.tabs.items.map((item, index) => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === index}
+                    className={tab === index ? 'is-on' : ''}
+                    onClick={() => setTab(index)}
+                  >
+                    <span className="d4-tab-index">0{index + 1}</span>
+                    <span>{item.label}</span>
+                  </button>
+                ))}
+              </div>
+            </Reveal>
+            <Reveal delay={80} className="d4-tabpanel" key={active.label}>
+              <h3>{active.title}</h3>
+              <p className="small">{active.body}</p>
+              <ul className="d4-checks">
+                {active.bullets.map((item) => (
+                  <li key={item}>
+                    <Check size={14} weight="bold" /> {item}
+                  </li>
+                ))}
+              </ul>
+            </Reveal>
+          </div>
+        </section>
+
+        <section className="d4-features">
+          <div className="wrap">
+            <Reveal className="d4-section-head">
+              <span className="eyebrow">{t.features.eyebrow}</span>
+              <h2 className="h2">{t.features.title}</h2>
+              <p className="lede">{t.features.intro}</p>
+            </Reveal>
+            <div className="d4-grid6">
+              {t.features.items.map((item, index) => (
+                <Reveal key={item.title} delay={index * 40} className="d4-feat">
+                  <span className="d4-feat-n">{String(index + 1).padStart(2, '0')}</span>
+                  <h3>{item.title}</h3>
+                  <p className="small">{item.body}</p>
+                </Reveal>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="d4-story">
+          <div className="wrap d4-story-inner">
+            <Reveal className="d4-story-photo">
+              <img src="/photos/story.jpg" alt={t.story.photoAlt} loading="lazy" />
+              <p className="small d4-cap">{t.story.caption}</p>
+            </Reveal>
+            <Reveal delay={60}>
+              <span className="eyebrow">{t.story.eyebrow}</span>
+              <h2 className="h2">{t.story.title}</h2>
+              <p className="lede">{t.story.body}</p>
+              <ul className="d4-checks">
+                {t.story.bullets.map((item) => (
+                  <li key={item}>
+                    <Lock size={14} weight="bold" /> {item}
+                  </li>
+                ))}
+              </ul>
+            </Reveal>
+          </div>
+        </section>
+
+        <section className="d4-integrations">
+          <div className="wrap">
+            <Reveal>
+              <p className="d4-int-title">{t.integrations.title}</p>
+              <div className="d4-chips">
+                {t.integrations.items.map((item) => (
+                  <span key={item}>{item}</span>
+                ))}
+              </div>
+            </Reveal>
+          </div>
+        </section>
+
+        <section className="d4-proof">
+          <img src="/photos/band.jpg" alt="" aria-hidden="true" loading="lazy" />
+          <div className="wrap d4-proof-inner">
+            <Reveal>
+              <p className="d4-quote">“{t.proof.quote}”</p>
+              <div className="d4-attrib">
+                <img src="/photos/av1.jpg" alt="" />
+                <span>
+                  <strong>{t.proof.attribution}</strong>
+                  <em>{t.proof.role}</em>
+                </span>
+              </div>
+            </Reveal>
+          </div>
+        </section>
+
+        <section id="pricing" className="d4-plans">
+          <div className="wrap">
+            <Reveal className="d4-section-head">
+              <span className="eyebrow">{t.plans.eyebrow}</span>
+              <h2 className="h2">{t.plans.title}</h2>
+              <p className="lede">{t.plans.intro}</p>
+            </Reveal>
+            <div className="d4-plan-grid">
+              {t.plans.items.map((plan, index) => (
+                <Reveal
+                  key={plan.name}
+                  delay={index * 60}
+                  className={`d4-plan ${plan.featured ? 'is-featured' : ''}`}
+                >
+                  <div className="d4-plan-head">
+                    <h3>{plan.name}</h3>
+                    {plan.featured ? <span className="d4-badge">{t.plans.badge}</span> : null}
+                  </div>
+                  <p className="d4-price">
+                    {plan.price}
+                    <em>{plan.period}</em>
+                  </p>
+                  <p className="small">{plan.blurb}</p>
+                  <ul className="d4-checks">
+                    {plan.features.map((item) => (
+                      <li key={item}>
+                        <Check size={14} weight="bold" /> {item}
+                      </li>
+                    ))}
+                  </ul>
+                  <a className={`btn btn-sm ${plan.featured ? '' : 'btn-ghost'}`} href="#cta">
+                    {plan.cta}
+                  </a>
+                </Reveal>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="d4-faq">
+          <div className="wrap d4-faq-inner">
+            <Reveal>
+              <span className="eyebrow">{t.faq.eyebrow}</span>
+              <h2 className="h2">{t.faq.title}</h2>
+            </Reveal>
+            <div className="d4-qa">
+              {t.faq.items.map((item, index) => (
+                <div key={item.q} className={`d4-qa-item ${faq === index ? 'is-open' : ''}`}>
+                  <button type="button" onClick={() => setFaq(faq === index ? -1 : index)} aria-expanded={faq === index}>
+                    <span>{item.q}</span>
+                    <CaretDown size={15} weight="bold" />
+                  </button>
+                  {faq === index ? <p>{item.a}</p> : null}
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section id="cta" className="d4-cta-band">
+          <div className="wrap d4-cta-inner">
+            <Reveal>
+              <span className="eyebrow">{t.cta.eyebrow}</span>
+              <h2 className="h2">{t.cta.title}</h2>
+              <p className="lede">{t.cta.body}</p>
+              <ul className="d4-checks">
+                {t.cta.bullets.map((item) => (
+                  <li key={item}>
+                    <Check size={14} weight="bold" /> {item}
+                  </li>
+                ))}
+              </ul>
+              <p className="small">{t.cta.note}</p>
+            </Reveal>
+            <Reveal delay={70} className="d4-form-card">
+              <SiteForm labels={t.form} layout="stacked" />
+            </Reveal>
+          </div>
+        </section>
+      </main>
+
+      <footer className="d4-footer">
+        <div className="wrap d4-footer-inner">
+          <div className="d4-footer-brand">
+            <a className="d4-brand" href="#top">
+              <span className="d4-mark" aria-hidden="true">
+                <Pulse size={15} weight="bold" />
+              </span>
+              <span>{BRAND}</span>
+            </a>
+            <p className="small">{t.footer.blurb}</p>
+          </div>
+          {t.footer.columns.map((column) => (
+            <div key={column.title} className="d4-footer-col">
+              <h4>{column.title}</h4>
+              {column.links.map((link) => (
+                <a key={link} href="#top" className="small">
+                  {link}
+                </a>
+              ))}
+            </div>
+          ))}
+        </div>
+        <div className="wrap d4-footer-base">
+          <p className="small">{t.footer.copyright}</p>
+          <div className="d4-legal">
+            <button type="button" className="link-btn" onClick={() => setLegal('privacy')}>
+              {t.footer.privacy}
+            </button>
+            <button type="button" className="link-btn" onClick={() => setLegal('terms')}>
+              {t.footer.terms}
+            </button>
+            <a className="link-btn" href="#top">
+              {t.footer.top}
+            </a>
+          </div>
+        </div>
+      </footer>
+
+      <CookieBanner
+        slug={SLUG}
+        text={t.footer.cookieText}
+        accept={t.footer.cookieAccept}
+        decline={t.footer.cookieDecline}
+        privacyLabel={t.footer.privacy}
+        onPrivacy={() => setLegal('privacy')}
+      />
+      <LegalDialog
+        open={legal !== null}
+        title={legal === 'terms' ? t.footer.terms : t.footer.privacy}
+        body={legal === 'terms' ? t.footer.termsBody : t.footer.privacyBody}
+        closeLabel={t.footer.legalClose}
+        onClose={() => setLegal(null)}
+      />
     </div>
   )
 }
